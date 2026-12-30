@@ -1,0 +1,6 @@
+{
+  "name": "PrintDesk",
+  "description": "Self-service QR document printing and live print shop counter queue.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,355 @@
+{
+  "entities": {
+    "ShopConfig": {
+      "title": "Shop Configuration",
+      "description": "Publicly visible print shop profile and per-page pricing schedule.",
+      "type": "object",
+      "properties": {
+        "shopId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Identifier matching the Firestore document ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the shop owner."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the print shop."
+        },
+        "tagline": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Short counter tagline."
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Physical shop address or campus location."
+        },
+        "hours": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Operating hours string."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["INR", "USD", "EUR", "GBP"],
+          "description": "ISO currency code."
+        },
+        "upiId": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional merchant UPI handle shown for counter QR payment."
+        },
+        "bwSingleRate": {
+          "type": "number",
+          "description": "Price per B&W single-sided A4 page."
+        },
+        "bwDuplexRate": {
+          "type": "number",
+          "description": "Price per B&W double-sided A4 page."
+        },
+        "colorSingleRate": {
+          "type": "number",
+          "description": "Price per Color single-sided A4 page."
+        },
+        "colorDuplexRate": {
+          "type": "number",
+          "description": "Price per Color double-sided A4 page."
+        },
+        "spiralBindRate": {
+          "type": "number",
+          "description": "Flat fee for spiral binding."
+        },
+        "softBindRate": {
+          "type": "number",
+          "description": "Flat fee for soft binding."
+        },
+        "laminationRate": {
+          "type": "number",
+          "description": "Flat fee for lamination."
+        },
+        "a3Multiplier": {
+          "type": "number",
+          "description": "Multiplier applied when paperSize is A3."
+        },
+        "minOrderCharge": {
+          "type": "number",
+          "description": "Minimum counter fee per print job."
+        },
+        "colorEnabled": {
+          "type": "boolean",
+          "description": "Whether color printing is currently enabled."
+        },
+        "duplexEnabled": {
+          "type": "boolean",
+          "description": "Whether double-sided printing is currently enabled."
+        },
+        "a3Enabled": {
+          "type": "boolean",
+          "description": "Whether A3 paper size is currently enabled."
+        },
+        "legalEnabled": {
+          "type": "boolean",
+          "description": "Whether Legal paper size is currently enabled."
+        },
+        "bindingEnabled": {
+          "type": "boolean",
+          "description": "Whether spiral and soft binding options are enabled."
+        },
+        "laminationEnabled": {
+          "type": "boolean",
+          "description": "Whether lamination finishing is enabled."
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 24,
+          "description": "Public shop counter phone number."
+        },
+        "website": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Public shop website URL."
+        },
+        "isOpen": {
+          "type": "boolean",
+          "description": "Whether the shop is currently accepting self-service orders."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "shopId",
+        "ownerId",
+        "name",
+        "tagline",
+        "address",
+        "hours",
+        "currency",
+        "upiId",
+        "bwSingleRate",
+        "bwDuplexRate",
+        "colorSingleRate",
+        "colorDuplexRate",
+        "spiralBindRate",
+        "softBindRate",
+        "laminationRate",
+        "a3Multiplier",
+        "isOpen",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PrintJob": {
+      "title": "Print Job",
+      "description": "A customer QR print order or counter walk-in print task.",
+      "type": "object",
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "shopId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tokenNumber": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "pickupOtp": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 6,
+          "pattern": "^[0-9]+$"
+        },
+        "customerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "fileType": {
+          "type": "string",
+          "enum": ["pdf", "image", "docx", "text", "walkin"]
+        },
+        "fileId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "driveLink": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "fileSizeKb": {
+          "type": "number"
+        },
+        "pageCount": {
+          "type": "number"
+        },
+        "pageRange": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "effectivePages": {
+          "type": "number"
+        },
+        "copies": {
+          "type": "number"
+        },
+        "colorMode": {
+          "type": "string",
+          "enum": ["bw", "color"]
+        },
+        "sides": {
+          "type": "string",
+          "enum": ["single", "duplex"]
+        },
+        "paperSize": {
+          "type": "string",
+          "enum": ["A4", "A3", "Legal"]
+        },
+        "orientation": {
+          "type": "string",
+          "enum": ["portrait", "landscape"]
+        },
+        "finishing": {
+          "type": "string",
+          "enum": ["none", "staple", "spiral", "softbind", "laminate"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "unitRate": {
+          "type": "number"
+        },
+        "finishingCost": {
+          "type": "number"
+        },
+        "totalPrice": {
+          "type": "number"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["upi", "cash"]
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["unpaid", "paid"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["queued", "printing", "ready", "completed", "cancelled"]
+        },
+        "source": {
+          "type": "string",
+          "enum": ["qr", "counter"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "jobId",
+        "shopId",
+        "tokenNumber",
+        "pickupOtp",
+        "customerId",
+        "customerName",
+        "fileName",
+        "fileType",
+        "fileId",
+        "driveLink",
+        "fileSizeKb",
+        "pageCount",
+        "pageRange",
+        "effectivePages",
+        "copies",
+        "colorMode",
+        "sides",
+        "paperSize",
+        "orientation",
+        "finishing",
+        "notes",
+        "unitRate",
+        "finishingCost",
+        "totalPrice",
+        "paymentMethod",
+        "paymentStatus",
+        "status",
+        "source",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminMarker": {
+      "title": "Admin Marker",
+      "description": "Marker document granting shop administrator access to a UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/shops/{shopId}": {
+      "schema": { "$ref": "#/entities/ShopConfig" },
+      "description": "Publicly readable print shop pricing and operating hours; writable only by verified shop admin."
+    },
+    "/shops/{shopId}/jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/PrintJob" },
+      "description": "Customer QR and walk-in print jobs; customers read/create/cancel their own jobs, shop admin manages full queue."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Trusted admin allowlist markers."
+    }
+  }
+}

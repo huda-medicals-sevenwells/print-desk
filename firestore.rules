@@ -1,0 +1,258 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared primitives ----
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUid(uid) {
+      return uid is string && uid.size() >= 1 && uid.size() <= 128;
+    }
+
+    function isBootstrappedOwner() {
+      return isVerified()
+        && request.auth.token.email is string
+        && request.auth.token.email == 'hudamedicals.sevenwells@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedOwner()
+        || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    // ---- ShopConfig validation blueprint ----
+    function isValidShopConfig(data, shopId) {
+      return data.keys().hasAll([
+          'shopId', 'ownerId', 'name', 'tagline', 'address', 'hours', 'currency',
+          'upiId', 'bwSingleRate', 'bwDuplexRate', 'colorSingleRate', 'colorDuplexRate',
+          'spiralBindRate', 'softBindRate', 'laminationRate', 'a3Multiplier', 'isOpen',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'shopId', 'ownerId', 'name', 'tagline', 'address', 'hours', 'currency',
+          'upiId', 'bwSingleRate', 'bwDuplexRate', 'colorSingleRate', 'colorDuplexRate',
+          'spiralBindRate', 'softBindRate', 'laminationRate', 'a3Multiplier', 'isOpen',
+          'minOrderCharge', 'colorEnabled', 'duplexEnabled', 'a3Enabled', 'legalEnabled',
+          'bindingEnabled', 'laminationEnabled', 'phone', 'website',
+          'createdAt', 'updatedAt'
+        ])
+        && data.shopId is string && data.shopId == shopId && isValidId(data.shopId)
+        && isValidUid(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.tagline is string && data.tagline.size() <= 120
+        && data.address is string && data.address.size() <= 160
+        && data.hours is string && data.hours.size() <= 80
+        && data.currency is string && data.currency in ['INR', 'USD', 'EUR', 'GBP']
+        && data.upiId is string && data.upiId.size() <= 80
+        && data.bwSingleRate is number && data.bwSingleRate >= 0 && data.bwSingleRate <= 1000
+        && data.bwDuplexRate is number && data.bwDuplexRate >= 0 && data.bwDuplexRate <= 1000
+        && data.colorSingleRate is number && data.colorSingleRate >= 0 && data.colorSingleRate <= 1000
+        && data.colorDuplexRate is number && data.colorDuplexRate >= 0 && data.colorDuplexRate <= 1000
+        && data.spiralBindRate is number && data.spiralBindRate >= 0 && data.spiralBindRate <= 5000
+        && data.softBindRate is number && data.softBindRate >= 0 && data.softBindRate <= 5000
+        && data.laminationRate is number && data.laminationRate >= 0 && data.laminationRate <= 5000
+        && data.a3Multiplier is number && data.a3Multiplier >= 1 && data.a3Multiplier <= 10
+        && (!('minOrderCharge' in data) || (data.minOrderCharge is number && data.minOrderCharge >= 0 && data.minOrderCharge <= 1000))
+        && (!('colorEnabled' in data) || data.colorEnabled is bool)
+        && (!('duplexEnabled' in data) || data.duplexEnabled is bool)
+        && (!('a3Enabled' in data) || data.a3Enabled is bool)
+        && (!('legalEnabled' in data) || data.legalEnabled is bool)
+        && (!('bindingEnabled' in data) || data.bindingEnabled is bool)
+        && (!('laminationEnabled' in data) || data.laminationEnabled is bool)
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 24))
+        && (!('website' in data) || (data.website is string && data.website.size() <= 160))
+        && data.isOpen is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- PrintJob validation blueprint ----
+    function isValidPrintJob(data, shopId, jobId) {
+      return data.keys().hasAll([
+          'jobId', 'shopId', 'tokenNumber', 'pickupOtp', 'customerId', 'customerName',
+          'fileName', 'fileType', 'fileId', 'driveLink', 'fileSizeKb', 'pageCount',
+          'pageRange', 'effectivePages', 'copies', 'colorMode', 'sides', 'paperSize',
+          'orientation', 'finishing', 'notes', 'unitRate', 'finishingCost', 'totalPrice',
+          'paymentMethod', 'paymentStatus', 'status', 'source', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'jobId', 'shopId', 'tokenNumber', 'pickupOtp', 'customerId', 'customerName',
+          'fileName', 'fileType', 'fileId', 'driveLink', 'fileSizeKb', 'pageCount',
+          'pageRange', 'effectivePages', 'copies', 'colorMode', 'sides', 'paperSize',
+          'orientation', 'finishing', 'notes', 'unitRate', 'finishingCost', 'totalPrice',
+          'paymentMethod', 'paymentStatus', 'status', 'source', 'createdAt', 'updatedAt'
+        ])
+        && data.jobId is string && data.jobId == jobId && isValidId(data.jobId)
+        && data.shopId is string && data.shopId == shopId && isValidId(data.shopId)
+        && data.tokenNumber is string && data.tokenNumber.size() >= 2 && data.tokenNumber.size() <= 16 && data.tokenNumber.matches('^[A-Z0-9\\-]+$')
+        && data.pickupOtp is string && data.pickupOtp.size() >= 4 && data.pickupOtp.size() <= 6 && data.pickupOtp.matches('^[0-9]+$')
+        && isValidUid(data.customerId)
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 160
+        && data.fileType is string && data.fileType in ['pdf', 'image', 'docx', 'text', 'walkin']
+        && data.fileId is string && data.fileId.size() <= 64 && data.fileId.matches('^[a-zA-Z0-9\\-]*$')
+        && data.driveLink is string && data.driveLink.size() <= 300
+        && data.fileSizeKb is number && data.fileSizeKb >= 0 && data.fileSizeKb <= 102400
+        && data.pageCount is number && data.pageCount >= 1 && data.pageCount <= 2000
+        && data.pageRange is string && data.pageRange.size() >= 1 && data.pageRange.size() <= 40
+        && data.effectivePages is number && data.effectivePages >= 1 && data.effectivePages <= 2000
+        && data.copies is number && data.copies >= 1 && data.copies <= 500
+        && data.colorMode is string && data.colorMode in ['bw', 'color']
+        && data.sides is string && data.sides in ['single', 'duplex']
+        && data.paperSize is string && data.paperSize in ['A4', 'A3', 'Legal']
+        && data.orientation is string && data.orientation in ['portrait', 'landscape']
+        && data.finishing is string && data.finishing in ['none', 'staple', 'spiral', 'softbind', 'laminate']
+        && data.notes is string && data.notes.size() <= 300
+        && data.unitRate is number && data.unitRate >= 0 && data.unitRate <= 5000
+        && data.finishingCost is number && data.finishingCost >= 0 && data.finishingCost <= 5000
+        && data.totalPrice is number && data.totalPrice >= 0 && data.totalPrice <= 100000
+        && data.paymentMethod is string && data.paymentMethod in ['upi', 'cash']
+        && data.paymentStatus is string && data.paymentStatus in ['unpaid', 'paid']
+        && data.status is string && data.status in ['queued', 'printing', 'ready', 'completed', 'cancelled']
+        && data.source is string && data.source in ['qr', 'counter']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMarker(data, uid) {
+      return data.keys().hasAll(['uid', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'createdAt'])
+        && data.uid is string && data.uid == uid && isValidUid(data.uid)
+        && data.createdAt is timestamp;
+    }
+
+    // ---- Admins collection ----
+    match /admins/{uid} {
+      allow get: if isValidUid(uid) && isSignedIn() && (request.auth.uid == uid || isBootstrappedOwner());
+      allow list: if isBootstrappedOwner();
+      allow create: if isValidUid(uid)
+        && isValidAdminMarker(incoming(), uid)
+        && incoming().createdAt == request.time
+        && isBootstrappedOwner();
+      allow update: if false;
+      allow delete: if isValidUid(uid) && isBootstrappedOwner();
+    }
+
+    // ---- Shops collection ----
+    match /shops/{shopId} {
+      // Public pricing & shop profile contain no PII.
+      allow get: if isValidId(shopId);
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(shopId)
+        && isValidShopConfig(incoming(), shopId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+
+      allow update: if isVerified()
+        && isValidId(shopId)
+        && isValidShopConfig(incoming(), shopId)
+        && incoming().shopId == existing().shopId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'tagline', 'address', 'hours', 'currency', 'upiId',
+          'bwSingleRate', 'bwDuplexRate', 'colorSingleRate', 'colorDuplexRate',
+          'spiralBindRate', 'softBindRate', 'laminationRate', 'a3Multiplier',
+          'minOrderCharge', 'colorEnabled', 'duplexEnabled', 'a3Enabled',
+          'legalEnabled', 'bindingEnabled', 'laminationEnabled', 'phone', 'website',
+          'isOpen', 'updatedAt'
+        ])
+        && isAdmin();
+
+      allow delete: if false;
+
+      // ---- Print jobs subcollection ----
+      match /jobs/{jobId} {
+        allow get: if isVerified()
+          && isValidId(shopId)
+          && isValidId(jobId)
+          && (existing().customerId == request.auth.uid || isAdmin());
+
+        allow list: if isVerified()
+          && (existing().customerId == request.auth.uid || isAdmin());
+
+        allow create: if isVerified()
+          && isValidId(shopId)
+          && isValidId(jobId)
+          && isValidPrintJob(incoming(), shopId, jobId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/shops/$(shopId))
+          && (
+            (
+              incoming().customerId == request.auth.uid
+              && incoming().source == 'qr'
+              && incoming().status == 'queued'
+              && incoming().paymentStatus == 'unpaid'
+              && get(/databases/$(database)/documents/shops/$(shopId)).data.isOpen == true
+            )
+            || (
+              isAdmin()
+              && incoming().customerId == request.auth.uid
+              && incoming().source == 'counter'
+            )
+          );
+
+        allow update: if isVerified()
+          && isValidId(shopId)
+          && isValidId(jobId)
+          && isValidPrintJob(incoming(), shopId, jobId)
+          && incoming().jobId == existing().jobId
+          && incoming().shopId == existing().shopId
+          && incoming().customerId == existing().customerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (
+              isAdmin()
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'paymentStatus', 'paymentMethod', 'notes',
+                'pageCount', 'pageRange', 'effectivePages', 'copies',
+                'colorMode', 'sides', 'paperSize', 'orientation', 'finishing',
+                'unitRate', 'finishingCost', 'totalPrice', 'updatedAt'
+              ])
+            )
+            || (
+              existing().customerId == request.auth.uid
+              && existing().status == 'queued'
+              && incoming().status == 'cancelled'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isVerified()
+          && isValidId(shopId)
+          && isValidId(jobId)
+          && isAdmin();
+      }
+    }
+  }
+}
