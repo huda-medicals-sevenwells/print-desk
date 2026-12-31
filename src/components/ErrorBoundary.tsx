@@ -32,14 +32,14 @@ export class ErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-[#f6f7f9] p-6">
-          <div className="max-w-md w-full bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-            <h1 className="text-xl font-semibold text-slate-900">Something went wrong</h1>
-            <p className="text-sm text-slate-600 leading-relaxed">{this.state.message}</p>
+        <div className="min-h-screen flex items-center justify-center bg-[#f7f6f2] p-6">
+          <div className="max-w-md w-full bg-white border border-neutral-300 rounded-xl p-6 space-y-4">
+            <h1 className="text-xl font-semibold text-[#111111]">Something went wrong</h1>
+            <p className="text-sm text-neutral-600 leading-relaxed">{this.state.message}</p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="px-4 py-2 text-sm font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 transition-colors cursor-pointer"
+              className="px-4 py-2 text-sm font-semibold text-[#111111] bg-[#facc15] rounded-lg hover:bg-[#eab308] transition-colors cursor-pointer"
             >
               Reload App
             </button>

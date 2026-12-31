@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, ExternalLink, FileText, Printer, X } from 'lucide-react';
+import { Check, Download, ExternalLink, FileText, Printer, X } from 'lucide-react';
+import { auth } from '../firebase';
 import {
   FINISHING_LABEL,
   STATUS_LABEL,
@@ -9,6 +10,11 @@ import {
 } from '../types';
 import { formatMoney, formatRelativeTime, sanitizeExternalUrl } from '../lib/pricing';
 import { getLocalJobFileUrl } from '../lib/localFileCache';
+import {
+  buildDriveDownloadUrl,
+  buildDrivePreviewUrl,
+  extractDriveFileId,
+} from '../lib/googleDrive';
 
 interface PrintPreviewModalProps {
   job: PrintJob;
@@ -27,20 +33,66 @@ export function PrintPreviewModal({
   onUpdateStatus,
   onTogglePayment,
 }: PrintPreviewModalProps) {
-  const localUrl = getLocalJobFileUrl(job.jobId);
-  const [fileAvailable, setFileAvailable] = useState<'checking' | 'yes' | 'no'>(
-    localUrl ? 'yes' : 'no',
-  );
+  const [remoteUrl, setRemoteUrl] = useState<string>('');
+  const [fileAvailable, setFileAvailable] = useState<'checking' | 'yes' | 'no'>('checking');
   const [otpInput, setOtpInput] = useState('');
   const [busy, setBusy] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
-  const fileUrl = localUrl || '';
+  const localUrl = getLocalJobFileUrl(job.jobId);
+  const fileUrl = remoteUrl || localUrl || '';
   const safeDriveLink = sanitizeExternalUrl(job.driveLink);
+  const driveFileId = extractDriveFileId(safeDriveLink);
+  const drivePreviewUrl = driveFileId ? buildDrivePreviewUrl(safeDriveLink) : '';
+  const driveDownloadUrl = driveFileId ? buildDriveDownloadUrl(safeDriveLink) : '';
+  const showingLocalOrRemote = fileAvailable === 'yes';
+  const showingDrivePreview = !showingLocalOrRemote && Boolean(drivePreviewUrl);
 
   useEffect(() => {
-    setFileAvailable(getLocalJobFileUrl(job.jobId) ? 'yes' : 'no');
-  }, [job.jobId]);
+    let active = true;
+    let createdObjectUrl = '';
+
+    const loadPreview = async () => {
+      const cached = getLocalJobFileUrl(job.jobId);
+      if (job.fileId) {
+        setFileAvailable('checking');
+        try {
+          const currentUser = auth.currentUser;
+          if (!currentUser) throw new Error('Not signed in');
+          const token = await currentUser.getIdToken();
+          const res = await fetch(`/api/files/${encodeURIComponent(job.fileId)}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (!res.ok) throw new Error('Unavailable');
+          const blob = await res.blob();
+          createdObjectUrl = URL.createObjectURL(blob);
+          if (!active) {
+            URL.revokeObjectURL(createdObjectUrl);
+            return;
+          }
+          setRemoteUrl(createdObjectUrl);
+          setFileAvailable('yes');
+          return;
+        } catch {
+          if (!active) return;
+          setRemoteUrl('');
+          setFileAvailable(cached ? 'yes' : 'no');
+          return;
+        }
+      }
+
+      setRemoteUrl('');
+      setFileAvailable(cached ? 'yes' : 'no');
+    };
+
+    void loadPreview();
+    return () => {
+      active = false;
+      if (createdObjectUrl) {
+        URL.revokeObjectURL(createdObjectUrl);
+      }
+    };
+  }, [job.jobId, job.fileId]);
 
   const handlePrintFile = () => {
     if (iframeRef.current?.contentWindow) {
@@ -98,15 +150,49 @@ export function PrintPreviewModal({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {fileAvailable === 'yes' && (
-              <button
-                type="button"
-                onClick={handlePrintFile}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 transition-colors cursor-pointer whitespace-nowrap"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                Print Document
-              </button>
+            {showingLocalOrRemote && (
+              <>
+                <a
+                  href={fileUrl}
+                  download={job.fileName}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-neutral-800 bg-neutral-100 rounded-lg hover:bg-neutral-200 transition-colors whitespace-nowrap"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Download
+                </a>
+                <button
+                  type="button"
+                  onClick={handlePrintFile}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#111111] bg-[#facc15] rounded-lg hover:bg-[#eab308] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  Print Document
+                </button>
+              </>
+            )}
+            {showingDrivePreview && (
+              <>
+                {driveDownloadUrl && (
+                  <a
+                    href={driveDownloadUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-neutral-800 bg-neutral-100 rounded-lg hover:bg-neutral-200 transition-colors whitespace-nowrap"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Download
+                  </a>
+                )}
+                <a
+                  href={safeDriveLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#111111] bg-[#facc15] rounded-lg hover:bg-[#eab308] transition-colors whitespace-nowrap"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  Open &amp; Print
+                </a>
+              </>
             )}
             <button
               type="button"
@@ -121,10 +207,10 @@ export function PrintPreviewModal({
 
         <div className="grid grid-cols-1 lg:grid-cols-12 flex-1 min-h-0 overflow-y-auto">
           <div className="lg:col-span-7 bg-slate-100 p-4 flex items-center justify-center min-h-[300px] border-b lg:border-b-0 lg:border-r border-slate-200">
-            {fileAvailable === 'checking' && (
-              <p className="text-sm text-slate-500">Checking uploaded file...</p>
+            {fileAvailable === 'checking' && !showingDrivePreview && (
+              <p className="text-sm text-slate-500">Checking document preview...</p>
             )}
-            {fileAvailable === 'yes' && job.fileType === 'image' && (
+            {showingLocalOrRemote && job.fileType === 'image' && (
               <img
                 src={fileUrl}
                 alt={job.fileName}
@@ -132,7 +218,7 @@ export function PrintPreviewModal({
                 className="max-h-[60vh] w-auto object-contain rounded-lg border border-slate-200 bg-white"
               />
             )}
-            {fileAvailable === 'yes' && job.fileType !== 'image' && (
+            {showingLocalOrRemote && job.fileType !== 'image' && (
               <iframe
                 ref={iframeRef}
                 src={fileUrl}
@@ -140,25 +226,37 @@ export function PrintPreviewModal({
                 className="w-full h-[60vh] bg-white border border-slate-200 rounded-lg"
               />
             )}
-            {fileAvailable === 'no' && (
+            {showingDrivePreview && (
+              <iframe
+                src={drivePreviewUrl}
+                title={job.fileName}
+                allow="autoplay"
+                className="w-full h-[60vh] bg-white border border-slate-200 rounded-lg"
+              />
+            )}
+            {!showingLocalOrRemote && !showingDrivePreview && fileAvailable === 'no' && (
               <div className="max-w-sm text-center space-y-3 py-8">
                 <div className="w-12 h-12 mx-auto rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-500">
                   <FileText className="w-6 h-6" />
                 </div>
                 <p className="text-sm font-medium text-slate-800">
-                  {job.source === 'counter' ? 'Walk-in counter document' : 'File sent via WhatsApp or Drive link'}
+                  {job.source === 'counter'
+                    ? 'Walk-in counter document'
+                    : safeDriveLink
+                      ? 'Document link provided'
+                      : 'No digital file attached'}
                 </p>
                 <p className="text-xs text-slate-500 leading-relaxed">
                   {safeDriveLink
-                    ? 'Customer provided a document link below.'
-                    : 'Check WhatsApp (or counter USB) using the token number and OTP above to print this file.'}
+                    ? 'Open the customer link below to view and print this document.'
+                    : 'Use the physical copy at the counter to complete this order.'}
                 </p>
                 {safeDriveLink && (
                   <a
                     href={safeDriveLink}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-blue-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#111111] bg-[#facc15] rounded-lg hover:bg-[#eab308] transition-colors whitespace-nowrap"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                     Open Document Link
@@ -224,7 +322,7 @@ export function PrintPreviewModal({
                       type="button"
                       disabled={busy}
                       onClick={handlePaymentToggle}
-                      className="text-xs font-medium text-blue-700 hover:underline cursor-pointer disabled:opacity-50"
+                      className="text-xs font-semibold text-[#111111] underline decoration-[#facc15] decoration-2 cursor-pointer disabled:opacity-50"
                     >
                       Mark {job.paymentStatus === 'paid' ? 'Unpaid' : 'Paid'}
                     </button>
@@ -255,7 +353,7 @@ export function PrintPreviewModal({
                       value={otpInput}
                       onChange={(e) => setOtpInput(e.target.value.replace(/[^0-9]/g, ''))}
                       placeholder="Enter 4-digit OTP"
-                      className="flex-1 px-3 py-2 text-sm font-mono tabular-nums bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+                      className="flex-1 px-3 py-2 text-sm font-mono tabular-nums bg-neutral-50 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#facc15]/60 focus:border-[#111111]"
                     />
                     {otpInput.length > 0 && (
                       <span

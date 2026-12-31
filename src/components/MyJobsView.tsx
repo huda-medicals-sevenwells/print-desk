@@ -1,4 +1,4 @@
-import { FileText, MessageCircle, QrCode, XCircle } from 'lucide-react';
+import { FileText, QrCode, XCircle } from 'lucide-react';
 import {
   FINISHING_LABEL,
   STATUS_LABEL,
@@ -6,7 +6,7 @@ import {
   type PrintJob,
   type ShopConfig,
 } from '../types';
-import { buildWhatsAppOrderLink, formatMoney, formatRelativeTime } from '../lib/pricing';
+import { formatMoney, formatRelativeTime } from '../lib/pricing';
 
 interface MyJobsViewProps {
   jobs: PrintJob[];
@@ -32,7 +32,7 @@ function getStatusBadgeClass(status: JobStatus): string {
     case 'completed':
       return 'text-slate-600 font-medium';
     default:
-      return 'text-blue-700 font-medium';
+      return 'text-[#111111] font-semibold';
   }
 }
 
@@ -56,7 +56,7 @@ export function MyJobsView({
         <button
           type="button"
           onClick={onRequireSignIn}
-          className="px-5 py-2.5 text-sm font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 transition-colors cursor-pointer"
+          className="px-5 py-2.5 text-sm font-semibold text-[#111111] bg-[#facc15] rounded-lg hover:bg-[#eab308] transition-colors cursor-pointer"
         >
           Sign In with Google
         </button>
@@ -76,7 +76,7 @@ export function MyJobsView({
         <button
           type="button"
           onClick={onStartOrder}
-          className="self-start sm:self-auto px-4 py-2 text-sm font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 transition-colors cursor-pointer whitespace-nowrap"
+          className="self-start sm:self-auto px-4 py-2 text-sm font-semibold text-[#111111] bg-[#facc15] rounded-lg hover:bg-[#eab308] transition-colors cursor-pointer whitespace-nowrap"
         >
           New Print Order
         </button>
@@ -102,7 +102,7 @@ export function MyJobsView({
           <button
             type="button"
             onClick={onStartOrder}
-            className="px-4 py-2 text-sm font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 transition-colors cursor-pointer"
+            className="px-4 py-2 text-sm font-semibold text-[#111111] bg-[#facc15] rounded-lg hover:bg-[#eab308] transition-colors cursor-pointer"
           >
             Submit First Print Job
           </button>
@@ -136,7 +136,7 @@ export function MyJobsView({
                   <div className="flex flex-wrap items-center gap-5 shrink-0">
                     <div className="text-left md:text-right">
                       <p className="text-xs text-slate-500">Pickup OTP</p>
-                      <p className="text-lg font-semibold font-mono tracking-[0.16em] text-blue-700 tabular-nums">
+                      <p className="text-lg font-semibold font-mono tracking-[0.16em] text-[#111111] bg-[#facc15] px-2 py-0.5 rounded tabular-nums">
                         {job.pickupOtp}
                       </p>
                     </div>
@@ -149,30 +149,6 @@ export function MyJobsView({
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
-                      {job.status !== 'completed' && job.status !== 'cancelled' && shop.phone && (
-                        <a
-                          href={buildWhatsAppOrderLink({
-                            phone: shop.phone,
-                            tokenNumber: job.tokenNumber,
-                            pickupOtp: job.pickupOtp,
-                            fileName: job.fileName,
-                            customerName: job.customerName,
-                            colorMode: job.colorMode,
-                            sides: job.sides,
-                            effectivePages: job.effectivePages,
-                            copies: job.copies,
-                            finishingLabel: FINISHING_LABEL[job.finishing],
-                            totalLabel: formatMoney(job.totalPrice, shop.currency),
-                            driveLink: job.driveLink,
-                          })}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-emerald-800 bg-emerald-50 rounded-lg hover:bg-emerald-100 transition-colors whitespace-nowrap"
-                        >
-                          <MessageCircle className="w-3.5 h-3.5" />
-                          WhatsApp
-                        </a>
-                      )}
                       <button
                         type="button"
                         onClick={() => onOpenReceipt(job)}
@@ -203,7 +179,7 @@ export function MyJobsView({
                         <div key={step} className="space-y-1.5">
                           <div
                             className={`h-1.5 rounded-full transition-colors ${
-                              reached ? 'bg-blue-700' : 'bg-slate-200'
+                              reached ? 'bg-[#facc15] border border-[#111111]/20' : 'bg-neutral-200'
                             }`}
                           />
                           <p

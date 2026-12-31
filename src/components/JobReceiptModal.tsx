@@ -1,5 +1,5 @@
 import { QRCodeSVG } from 'qrcode.react';
-import { Check, Copy, MessageCircle, X } from 'lucide-react';
+import { Check, CheckCircle2, Copy, ExternalLink, X } from 'lucide-react';
 import { useState } from 'react';
 import {
   DEFAULT_UPI_ID,
@@ -9,7 +9,8 @@ import {
   type PrintJob,
   type ShopConfig,
 } from '../types';
-import { buildUpiUri, buildWhatsAppOrderLink, formatMoney } from '../lib/pricing';
+import { buildUpiUri, formatMoney, sanitizeExternalUrl } from '../lib/pricing';
+import { extractDriveFileId } from '../lib/googleDrive';
 
 interface JobReceiptModalProps {
   job: PrintJob;
@@ -42,21 +43,6 @@ export function JobReceiptModal({ job, shop, onClose, onTrackJobs }: JobReceiptM
     job.paymentStatus === 'unpaid' &&
     Boolean(shop.upiId.trim());
 
-  const whatsappUrl = buildWhatsAppOrderLink({
-    phone: shop.phone,
-    tokenNumber: job.tokenNumber,
-    pickupOtp: job.pickupOtp,
-    fileName: job.fileName,
-    customerName: job.customerName,
-    colorMode: job.colorMode,
-    sides: job.sides,
-    effectivePages: job.effectivePages,
-    copies: job.copies,
-    finishingLabel: FINISHING_LABEL[job.finishing],
-    totalLabel: formatMoney(job.totalPrice, shop.currency),
-    driveLink: job.driveLink,
-  });
-
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
@@ -86,7 +72,7 @@ export function JobReceiptModal({ job, shop, onClose, onTrackJobs }: JobReceiptM
           <div className="space-y-3">
             <div>
               <p className="text-xs text-slate-500">Pickup OTP</p>
-              <p className="text-2xl font-semibold tracking-[0.2em] text-blue-700 font-mono tabular-nums">
+              <p className="text-2xl font-semibold tracking-[0.2em] text-[#111111] bg-[#facc15] inline-block px-2.5 py-0.5 rounded font-mono tabular-nums">
                 {job.pickupOtp}
               </p>
             </div>
@@ -102,7 +88,7 @@ export function JobReceiptModal({ job, shop, onClose, onTrackJobs }: JobReceiptM
             <button
               type="button"
               onClick={handleCopyToken}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 hover:text-blue-700 transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#111111] hover:underline decoration-[#facc15] decoration-2 transition-colors cursor-pointer whitespace-nowrap"
             >
               {copied ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
               {copied ? 'Copied' : 'Copy Token & OTP'}
@@ -168,7 +154,7 @@ export function JobReceiptModal({ job, shop, onClose, onTrackJobs }: JobReceiptM
             {shop.phone && (
               <a
                 href={`tel:${shop.phone.replace(/[^0-9+]/g, '')}`}
-                className="hover:text-blue-700 tabular-nums"
+                className="hover:text-[#111111] hover:underline tabular-nums"
               >
                 Help: {shop.phone}
               </a>
@@ -179,7 +165,7 @@ export function JobReceiptModal({ job, shop, onClose, onTrackJobs }: JobReceiptM
                 href={shop.website.startsWith('http') ? shop.website : `https://${shop.website}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-blue-700 hover:underline"
+                className="text-[#111111] font-medium underline decoration-[#facc15] decoration-2"
               >
                 Website
               </a>
@@ -187,24 +173,42 @@ export function JobReceiptModal({ job, shop, onClose, onTrackJobs }: JobReceiptM
           </div>
         )}
 
-        {whatsappUrl && job.status !== 'completed' && job.status !== 'cancelled' && (
-          <a
-            href={whatsappUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg hover:bg-emerald-100 transition-colors whitespace-nowrap"
-          >
-            <MessageCircle className="w-4 h-4" />
-            Send File on WhatsApp
-          </a>
-        )}
+        {(job.driveLink || job.fileId) && job.status !== 'completed' && job.status !== 'cancelled' && (() => {
+          const safeDrive = sanitizeExternalUrl(job.driveLink);
+          const isGoogleDrive = Boolean(extractDriveFileId(safeDrive));
+          return (
+            <div className="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-xs font-medium text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg">
+              <span className="inline-flex items-center gap-2 min-w-0">
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-700" />
+                <span className="truncate">
+                  {isGoogleDrive
+                    ? 'Saved permanently in Google Drive'
+                    : safeDrive
+                      ? 'Document link attached to order'
+                      : 'Document uploaded to the shop queue'}
+                </span>
+              </span>
+              {safeDrive && (
+                <a
+                  href={safeDrive}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold text-emerald-900 underline whitespace-nowrap shrink-0"
+                >
+                  Open
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
+            </div>
+          );
+        })()}
 
         <div className="flex items-center gap-3 pt-1">
           {onTrackJobs && (
             <button
               type="button"
               onClick={onTrackJobs}
-              className="flex-1 px-4 py-2.5 text-sm font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 transition-colors cursor-pointer whitespace-nowrap"
+              className="flex-1 px-4 py-2.5 text-sm font-semibold text-[#111111] bg-[#facc15] rounded-lg hover:bg-[#eab308] transition-colors cursor-pointer whitespace-nowrap"
             >
               Track Live Status
             </button>

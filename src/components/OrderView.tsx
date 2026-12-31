@@ -3,12 +3,20 @@ import { PDFDocument } from 'pdf-lib';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { QRCodeSVG } from 'qrcode.react';
 import { FileText, Minus, Plus, Upload, X } from 'lucide-react';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import {
+  auth,
+  clearDriveAccessToken,
+  db,
+  ensureDriveAccessToken,
+  handleFirestoreError,
+  OperationType,
+} from '../firebase';
 import {
   DEFAULT_SHOP_ID,
   DEFAULT_UPI_ID,
   FIELD_LIMITS,
   FINISHING_LABEL,
+  OWNER_EMAIL,
   STATIC_UPI_QR_IMAGE,
   type ColorMode,
   type FileKind,
@@ -32,6 +40,7 @@ import {
   sanitizeExternalUrl,
 } from '../lib/pricing';
 import { cacheLocalJobFile } from '../lib/localFileCache';
+import { DriveAuthError, uploadFileToDrive } from '../lib/googleDrive';
 import heroImage from '../assets/images/print_shop_hero_1798455108976.jpg';
 import stackImage from '../assets/images/paper_stack_closeup_1798455110315.jpg';
 import qrStandImage from '../assets/images/counter_qr_stand_1798455111732.jpg';
@@ -219,20 +228,57 @@ export function OrderView({
     setSubmitting(true);
     try {
       const jobId = generateJobId();
+      const tokenNumber = generateTokenNumber();
+      let finalDriveLink = safeDrive;
+      const uploadedFileId = '';
       if (selectedFile) {
-        cacheLocalJobFile(jobId, selectedFile);
+        const currentUser = auth.currentUser;
+        if (!currentUser) {
+          throw new Error('Please sign in again before uploading your file.');
+        }
+        const runUpload = async (token: string) =>
+          uploadFileToDrive({
+            accessToken: token,
+            file: selectedFile,
+            tokenNumber,
+            shareWithEmail: OWNER_EMAIL,
+            uploaderEmail: currentUser.email || '',
+          });
+
+        try {
+          let accessToken = await ensureDriveAccessToken();
+          let uploadResult;
+          try {
+            uploadResult = await runUpload(accessToken);
+          } catch (uploadErr) {
+            if (uploadErr instanceof DriveAuthError) {
+              clearDriveAccessToken();
+              accessToken = await ensureDriveAccessToken();
+              uploadResult = await runUpload(accessToken);
+            } else {
+              throw uploadErr;
+            }
+          }
+          finalDriveLink = uploadResult.driveLink;
+          cacheLocalJobFile(jobId, selectedFile);
+        } catch (uploadErr) {
+          if (uploadErr instanceof DriveAuthError) {
+            clearDriveAccessToken();
+          }
+          throw uploadErr;
+        }
       }
       const jobData: Omit<PrintJob, 'createdAt' | 'updatedAt'> = {
         jobId,
         shopId: DEFAULT_SHOP_ID,
-        tokenNumber: generateTokenNumber(),
+        tokenNumber,
         pickupOtp: generatePickupOtp(),
         customerId: userUid,
         customerName: finalCustomerName,
         fileName: finalFileName,
         fileType: selectedFile ? fileType : 'walkin',
-        fileId: '',
-        driveLink: safeDrive,
+        fileId: uploadedFileId,
+        driveLink: finalDriveLink,
         fileSizeKb: selectedFile ? Math.round(selectedFile.size / 1024) : 0,
         pageCount: Math.max(1, Math.min(FIELD_LIMITS.pageCountMax, Math.floor(pageCount))),
         pageRange: parsedRange.normalized.slice(0, FIELD_LIMITS.pageRangeMax),
@@ -295,7 +341,7 @@ export function OrderView({
         <button
           type="button"
           onClick={onOpenPoster}
-          className="self-start md:self-auto text-sm font-medium text-blue-700 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+          className="self-start md:self-auto text-sm font-semibold text-[#111111] underline decoration-[#facc15] decoration-2 underline-offset-4 hover:decoration-[#111111] whitespace-nowrap shrink-0 cursor-pointer"
         >
           View counter QR poster &amp; rates
         </button>
@@ -317,7 +363,7 @@ export function OrderView({
               onDragLeave={() => setDragging(false)}
               onDrop={handleDrop}
               className={`bg-white border border-dashed rounded-xl p-6 transition-colors ${
-                dragging ? 'border-blue-700 bg-blue-50/40' : 'border-slate-300'
+                dragging ? 'border-[#111111] bg-[#fefce8]' : 'border-neutral-300'
               }`}
             >
               <input
@@ -340,13 +386,13 @@ export function OrderView({
                         Drop PDF, image, DOCX, or text file here
                       </p>
                       <p className="text-xs text-slate-500">
-                        PDF page count is detected automatically. After submitting, attach the file on WhatsApp in 1 tap or paste a Drive link below.
+                        PDF page count is detected automatically. Files are saved permanently in Google Drive (never auto-deleted) and shared with the shop for printing.
                       </p>
                     </div>
                   </div>
                   <label
                     htmlFor="print-file-input"
-                    className="px-4 py-2 text-sm font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    className="px-4 py-2 text-sm font-semibold text-[#111111] bg-[#facc15] rounded-lg hover:bg-[#eab308] transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     Choose File
                   </label>
@@ -388,7 +434,7 @@ export function OrderView({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label htmlFor="drive-link-input" className="block text-xs font-medium text-slate-700">
-                  Or paste Google Drive / cloud link (optional)
+                  Or paste cloud link (optional, for files over 15 MB)
                 </label>
                 <input
                   id="drive-link-input"
@@ -397,7 +443,7 @@ export function OrderView({
                   onChange={(e) => setDriveLink(e.target.value)}
                   placeholder="https://drive.google.com/..."
                   maxLength={FIELD_LIMITS.driveLinkMax}
-                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#facc15]/60 focus:border-[#111111]"
                 />
               </div>
               <div className="space-y-1.5">
@@ -411,7 +457,7 @@ export function OrderView({
                   onChange={(e) => setFileName(e.target.value)}
                   placeholder="e.g. Semester Assignment PDF"
                   maxLength={FIELD_LIMITS.fileNameMax}
-                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#facc15]/60 focus:border-[#111111]"
                 />
               </div>
             </div>
@@ -552,7 +598,7 @@ export function OrderView({
                     const next = Math.max(1, Math.min(FIELD_LIMITS.pageCountMax, Number(e.target.value) || 1));
                     setPageCount(next);
                   }}
-                  className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+                  className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums bg-white border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#facc15]/60 focus:border-[#111111]"
                 />
               </div>
 
@@ -568,8 +614,8 @@ export function OrderView({
                   onChange={(e) => setPageRange(e.target.value)}
                   maxLength={FIELD_LIMITS.pageRangeMax}
                   placeholder="All or 1-4, 7"
-                  className={`w-full px-3.5 py-2.5 text-sm font-mono bg-white border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-700/20 ${
-                    parsedRange.valid ? 'border-slate-200 focus:border-blue-700' : 'border-red-400 focus:border-red-500'
+                  className={`w-full px-3.5 py-2.5 text-sm font-mono bg-white border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#facc15]/60 ${
+                    parsedRange.valid ? 'border-neutral-300 focus:border-[#111111]' : 'border-red-400 focus:border-red-500'
                   }`}
                 />
                 {!parsedRange.valid && (
@@ -580,12 +626,12 @@ export function OrderView({
               {/* Copies stepper */}
               <div className="space-y-1.5">
                 <span className="block text-xs font-medium text-slate-700">Copies</span>
-                <div className="flex items-center justify-between bg-white border border-slate-200 rounded-lg p-1">
+                <div className="flex items-center justify-between bg-white border border-neutral-300 rounded-lg p-1">
                   <button
                     type="button"
                     aria-label="Decrease copies"
                     onClick={() => setCopies((c) => Math.max(1, c - 1))}
-                    className="w-9 h-8 flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md cursor-pointer"
+                    className="w-9 h-8 flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-neutral-100 rounded-md cursor-pointer"
                   >
                     <Minus className="w-4 h-4" />
                   </button>
@@ -596,7 +642,7 @@ export function OrderView({
                     type="button"
                     aria-label="Increase copies"
                     onClick={() => setCopies((c) => Math.min(FIELD_LIMITS.copiesMax, c + 1))}
-                    className="w-9 h-8 flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md cursor-pointer"
+                    className="w-9 h-8 flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-neutral-100 rounded-md cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                   </button>
@@ -613,7 +659,7 @@ export function OrderView({
                   id="finishing-select"
                   value={finishing}
                   onChange={(e) => setFinishing(e.target.value as FinishingOption)}
-                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#facc15]/60 focus:border-[#111111]"
                 >
                   <option value="none">No binding ({formatMoney(0, shop.currency)})</option>
                   <option value="staple">Corner staple ({formatMoney(0, shop.currency)})</option>
@@ -640,7 +686,7 @@ export function OrderView({
                   onChange={(e) => setCustomerName(e.target.value)}
                   maxLength={FIELD_LIMITS.customerNameMax}
                   placeholder="e.g. Aarav K."
-                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#facc15]/60 focus:border-[#111111]"
                 />
               </div>
             </div>
@@ -656,59 +702,59 @@ export function OrderView({
                 onChange={(e) => setNotes(e.target.value)}
                 maxLength={FIELD_LIMITS.notesMax}
                 placeholder="e.g. Print page 1 in color, thick cover sheet, wait until I arrive."
-                className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700 resize-none"
+                className="w-full px-3.5 py-2.5 text-sm bg-white border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#facc15]/60 focus:border-[#111111] resize-none"
               />
             </div>
           </div>
         </div>
 
         {/* Right: Sticky Print Ticket Summary */}
-        <aside className="lg:col-span-4 lg:sticky lg:top-24 bg-white border border-slate-200 rounded-xl p-6 space-y-5">
-          <div className="space-y-1 border-b border-slate-200 pb-4">
-            <p className="text-xs font-medium text-slate-500">Order Summary</p>
-            <p className="text-3xl font-semibold text-slate-900 font-mono tabular-nums tracking-tight">
+        <aside className="lg:col-span-4 lg:sticky lg:top-24 bg-[#111111] text-white border border-neutral-800 rounded-xl p-6 space-y-5">
+          <div className="space-y-1 border-b border-neutral-800 pb-4">
+            <p className="text-xs font-medium text-neutral-400">Order Summary</p>
+            <p className="text-3xl font-semibold text-[#facc15] font-mono tabular-nums tracking-tight">
               {formatMoney(pricing.totalPrice, shop.currency)}
             </p>
           </div>
 
           <dl className="space-y-2.5 text-sm">
             <div className="flex justify-between gap-4">
-              <dt className="text-slate-500">Selected pages</dt>
-              <dd className="text-slate-900 font-mono tabular-nums">
+              <dt className="text-neutral-400">Selected pages</dt>
+              <dd className="text-white font-mono tabular-nums">
                 {parsedRange.effectivePages} × {copies} {copies === 1 ? 'copy' : 'copies'}
               </dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-slate-500">Sheets billed ({sides === 'duplex' ? 'double' : 'single'})</dt>
-              <dd className="text-slate-900 font-mono tabular-nums">
+              <dt className="text-neutral-400">Sheets billed ({sides === 'duplex' ? 'double' : 'single'})</dt>
+              <dd className="text-white font-mono tabular-nums">
                 {pricing.sheetsNeeded} × {formatMoney(pricing.unitRate, shop.currency)}
               </dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-slate-500">Print subtotal</dt>
-              <dd className="text-slate-900 font-mono tabular-nums">
+              <dt className="text-neutral-400">Print subtotal</dt>
+              <dd className="text-white font-mono tabular-nums">
                 {formatMoney(pricing.printSubtotal, shop.currency)}
               </dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-slate-500">{FINISHING_LABEL[finishing]}</dt>
-              <dd className="text-slate-900 font-mono tabular-nums">
+              <dt className="text-neutral-400">{FINISHING_LABEL[finishing]}</dt>
+              <dd className="text-white font-mono tabular-nums">
                 {formatMoney(pricing.finishingCost, shop.currency)}
               </dd>
             </div>
             {pricing.minChargeAdjustment > 0 && (
               <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Min order fee ({formatMoney(shop.minOrderCharge, shop.currency)} min)</dt>
-                <dd className="text-slate-900 font-mono tabular-nums">
+                <dt className="text-neutral-400">Min order fee ({formatMoney(shop.minOrderCharge, shop.currency)} min)</dt>
+                <dd className="text-[#facc15] font-mono tabular-nums">
                   +{formatMoney(pricing.minChargeAdjustment, shop.currency)}
                 </dd>
               </div>
             )}
           </dl>
 
-          <div className="space-y-2 pt-4 border-t border-slate-200">
-            <span className="block text-xs font-medium text-slate-700">Payment preference</span>
-            <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg">
+          <div className="space-y-2 pt-4 border-t border-neutral-800">
+            <span className="block text-xs font-medium text-neutral-300">Payment preference</span>
+            <div className="grid grid-cols-2 gap-1 p-1 bg-neutral-900 rounded-lg">
               {([
                 { value: 'upi', label: 'UPI at Pickup' },
                 { value: 'cash', label: 'Cash at Counter' },
@@ -717,10 +763,10 @@ export function OrderView({
                   key={opt.value}
                   type="button"
                   onClick={() => setPaymentMethod(opt.value)}
-                  className={`px-2.5 py-2 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`px-2.5 py-2 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                     paymentMethod === opt.value
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-[#facc15] text-[#111111]'
+                      : 'text-neutral-300 hover:text-white'
                   }`}
                 >
                   {opt.label}
@@ -732,10 +778,10 @@ export function OrderView({
           {paymentMethod === 'upi' && shop.upiId.trim() && pricing.totalPrice > 0 && (
             <div className="flex items-center justify-between gap-3 pt-2">
               <div className="space-y-0.5 min-w-0">
-                <p className="text-xs font-medium text-slate-800">UPI Scan &amp; Pay</p>
-                <p className="text-xs text-slate-500 break-all">{shop.upiId}</p>
+                <p className="text-xs font-medium text-white">UPI Scan &amp; Pay</p>
+                <p className="text-xs text-neutral-400 break-all">{shop.upiId}</p>
               </div>
-              <div className="bg-white border border-slate-200 rounded-lg p-1 shrink-0">
+              <div className="bg-white rounded-lg p-1 shrink-0">
                 {shop.upiId.trim() === DEFAULT_UPI_ID ? (
                   <img
                     src={STATIC_UPI_QR_IMAGE}
@@ -754,7 +800,7 @@ export function OrderView({
           )}
 
           {errorMsg && (
-            <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 leading-relaxed">
+            <p className="text-xs text-red-200 bg-red-950/80 border border-red-800 rounded-lg px-3 py-2 leading-relaxed">
               {errorMsg}
             </p>
           )}
@@ -763,7 +809,7 @@ export function OrderView({
             type="button"
             disabled={submitting || !shop.isOpen}
             onClick={handleSubmit}
-            className="w-full py-3 px-4 text-sm font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
+            className="w-full py-3 px-4 text-sm font-semibold text-[#111111] bg-[#facc15] rounded-lg hover:bg-[#eab308] disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
           >
             {submitting
               ? 'Sending to shop…'
@@ -772,7 +818,7 @@ export function OrderView({
                 : 'Sign In & Submit Job'}
           </button>
 
-          <p className="text-xs text-slate-500 leading-relaxed">
+          <p className="text-xs text-neutral-400 leading-relaxed">
             {userUid
               ? 'You will receive a pickup token and 4-digit OTP immediately after submission.'
               : 'Sign in with Google once to send jobs to the counter queue and track live status.'}

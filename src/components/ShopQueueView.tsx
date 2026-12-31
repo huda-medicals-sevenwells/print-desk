@@ -62,7 +62,7 @@ function getStatusTextClass(status: JobStatus): string {
     case 'completed':
       return 'text-slate-500';
     default:
-      return 'text-blue-700';
+      return 'text-[#111111] font-semibold';
   }
 }
 
@@ -84,6 +84,8 @@ export function ShopQueueView({
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | JobStatus>('all');
   const [walkInOpen, setWalkInOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<PrintJob | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [seeding, setSeeding] = useState(false);
 
   // Walk-in job modal state
@@ -313,7 +315,7 @@ export function ShopQueueView({
         <button
           type="button"
           onClick={onRequireSignIn}
-          className="px-5 py-2.5 text-sm font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 transition-colors cursor-pointer"
+          className="px-5 py-2.5 text-sm font-semibold text-[#111111] bg-[#facc15] rounded-lg hover:bg-[#eab308] transition-colors cursor-pointer"
         >
           Sign In as Shop Owner
         </button>
@@ -342,7 +344,7 @@ export function ShopQueueView({
           <button
             type="button"
             onClick={() => setWalkInOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#111111] bg-[#facc15] rounded-lg hover:bg-[#eab308] transition-colors cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
             Add Walk-in Job
@@ -381,7 +383,7 @@ export function ShopQueueView({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search token, OTP, customer, or file name"
-            className="w-full pl-9 pr-3.5 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+            className="w-full pl-9 pr-3.5 py-2 text-sm bg-white border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#facc15]/60 focus:border-[#111111]"
           />
         </div>
 
@@ -431,7 +433,7 @@ export function ShopQueueView({
                 <button
                   type="button"
                   onClick={() => setWalkInOpen(true)}
-                  className="px-4 py-2 text-xs font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 transition-colors cursor-pointer"
+                  className="px-4 py-2 text-xs font-semibold text-[#111111] bg-[#facc15] rounded-lg hover:bg-[#eab308] transition-colors cursor-pointer"
                 >
                   Add Walk-in Job
                 </button>
@@ -489,7 +491,7 @@ export function ShopQueueView({
                           onClick={() => onSelectJob(job)}
                           className="text-left group cursor-pointer max-w-full"
                         >
-                          <div className="font-medium text-slate-900 group-hover:text-blue-700 truncate">
+                          <div className="font-medium text-slate-900 group-hover:underline decoration-[#facc15] decoration-2 truncate">
                             {job.fileName}
                           </div>
                           <div className="text-xs text-slate-500 truncate">{job.customerName}</div>
@@ -538,7 +540,7 @@ export function ShopQueueView({
                             <button
                               type="button"
                               onClick={() => void onUpdateStatus(job, nextAction.next)}
-                              className="px-2.5 py-1.5 text-xs font-medium text-white bg-blue-700 rounded-md hover:bg-blue-800 transition-colors cursor-pointer whitespace-nowrap"
+                              className="px-2.5 py-1.5 text-xs font-semibold text-[#111111] bg-[#facc15] rounded-md hover:bg-[#eab308] transition-colors cursor-pointer whitespace-nowrap"
                             >
                               {nextAction.label}
                             </button>
@@ -553,7 +555,7 @@ export function ShopQueueView({
                           </button>
                           <button
                             type="button"
-                            onClick={() => void onDeleteJob(job)}
+                            onClick={() => setPendingDelete(job)}
                             aria-label={`Delete ${job.tokenNumber}`}
                             className="p-1.5 text-slate-400 hover:text-red-700 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
                           >
@@ -602,7 +604,7 @@ export function ShopQueueView({
                   onChange={(e) => setWalkName(e.target.value)}
                   maxLength={FIELD_LIMITS.customerNameMax}
                   placeholder="e.g. Ramesh"
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-blue-700"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-[#111111] focus:ring-2 focus:ring-[#facc15]/60"
                 />
               </div>
               <div className="space-y-1">
@@ -613,7 +615,7 @@ export function ShopQueueView({
                   onChange={(e) => setWalkFile(e.target.value)}
                   maxLength={FIELD_LIMITS.fileNameMax}
                   placeholder="e.g. WhatsApp Invoice.pdf"
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-blue-700"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-[#111111] focus:ring-2 focus:ring-[#facc15]/60"
                 />
               </div>
               <div className="space-y-1">
@@ -624,7 +626,7 @@ export function ShopQueueView({
                   max={FIELD_LIMITS.pageCountMax}
                   value={walkPages}
                   onChange={(e) => setWalkPages(Math.max(1, Number(e.target.value) || 1))}
-                  className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-lg focus:outline-none focus:border-blue-700"
+                  className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-lg focus:outline-none focus:border-[#111111] focus:ring-2 focus:ring-[#facc15]/60"
                 />
               </div>
               <div className="space-y-1">
@@ -635,7 +637,7 @@ export function ShopQueueView({
                   max={FIELD_LIMITS.copiesMax}
                   value={walkCopies}
                   onChange={(e) => setWalkCopies(Math.max(1, Number(e.target.value) || 1))}
-                  className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-lg focus:outline-none focus:border-blue-700"
+                  className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-lg focus:outline-none focus:border-[#111111] focus:ring-2 focus:ring-[#facc15]/60"
                 />
               </div>
               <div className="space-y-1">
@@ -701,7 +703,7 @@ export function ShopQueueView({
                   type="checkbox"
                   checked={walkPaid}
                   onChange={(e) => setWalkPaid(e.target.checked)}
-                  className="rounded border-slate-300 text-blue-700 focus:ring-blue-700"
+                  className="rounded border-neutral-300 accent-[#111111]"
                 />
                 Already paid
               </label>
@@ -723,7 +725,7 @@ export function ShopQueueView({
                 onChange={(e) => setWalkNotes(e.target.value)}
                 maxLength={FIELD_LIMITS.notesMax}
                 placeholder="Urgent, collect in 10 mins"
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-blue-700"
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-[#111111] focus:ring-2 focus:ring-[#facc15]/60"
               />
             </div>
 
@@ -746,11 +748,61 @@ export function ShopQueueView({
                   type="button"
                   disabled={walkSaving}
                   onClick={() => void handleCreateWalkIn()}
-                  className="px-4 py-2 text-sm font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 text-sm font-semibold text-[#111111] bg-[#facc15] rounded-lg hover:bg-[#eab308] cursor-pointer disabled:opacity-50"
                 >
                   {walkSaving ? 'Adding…' : 'Add to Queue'}
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {pendingDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-job-title"
+        >
+          <div className="w-full max-w-sm bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+            <div className="space-y-1.5">
+              <h2 id="delete-job-title" className="text-lg font-semibold text-slate-900">
+                Delete order {pendingDelete.tokenNumber}?
+              </h2>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                This removes <strong>{pendingDelete.fileName}</strong> from your shop queue.
+                {pendingDelete.driveLink
+                  ? ' The saved copy in Google Drive will NOT be deleted.'
+                  : ''}
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setPendingDelete(null)}
+                className="px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 rounded-lg hover:bg-slate-200 cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={async () => {
+                  setDeleting(true);
+                  try {
+                    await onDeleteJob(pendingDelete);
+                    setPendingDelete(null);
+                  } finally {
+                    setDeleting(false);
+                  }
+                }}
+                className="px-4 py-2 text-sm font-semibold text-white bg-red-600 rounded-lg hover:bg-red-700 cursor-pointer disabled:opacity-50"
+              >
+                {deleting ? 'Deleting…' : 'Confirm Delete'}
+              </button>
             </div>
           </div>
         </div>

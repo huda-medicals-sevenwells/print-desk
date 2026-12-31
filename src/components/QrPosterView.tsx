@@ -154,7 +154,7 @@ export function QrPosterView({
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#111111] bg-[#facc15] rounded-lg hover:bg-[#eab308] cursor-pointer whitespace-nowrap"
           >
             <Printer className="w-3.5 h-3.5" />
             Print A4 Poster
@@ -164,14 +164,15 @@ export function QrPosterView({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Printable Counter QR Standee */}
-        <section className="print-only-area lg:col-span-6 bg-white border border-slate-200 rounded-xl p-8 md:p-10 text-center space-y-6">
-          <div className="space-y-2">
-            <p className="text-xs font-medium text-slate-500">Self-Service Document Printing</p>
-            <h2 className="text-3xl font-bold text-slate-900 tracking-tight">{form.name}</h2>
-            <p className="text-sm text-slate-600 max-w-sm mx-auto leading-relaxed">
+        <section className="print-only-area lg:col-span-6 bg-white border-2 border-[#111111] rounded-xl overflow-hidden text-center">
+          <div className="bg-[#111111] text-white px-8 py-6 border-b-4 border-[#facc15] space-y-1.5">
+            <p className="text-xs font-medium text-[#facc15]">Self-Service Document Printing</p>
+            <h2 className="text-3xl font-bold text-white tracking-tight">{form.name}</h2>
+            <p className="text-sm text-neutral-300 max-w-sm mx-auto leading-relaxed">
               {form.tagline}
             </p>
           </div>
+          <div className="p-8 md:p-10 space-y-6">
 
           <div className="inline-flex flex-col items-center gap-3 p-6 bg-slate-50 border border-slate-200 rounded-xl">
             <QRCodeSVG value={orderUrl} size={210} level="H" includeMargin={false} />
@@ -271,7 +272,7 @@ export function QrPosterView({
                     href={form.website.startsWith('http') ? form.website : `https://${form.website}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-blue-700 hover:underline break-all"
+                    className="text-[#111111] underline decoration-[#facc15] decoration-2 underline-offset-2 break-all"
                   >
                     {form.website.replace(/^https?:\/\//, '')}
                   </a>
@@ -279,10 +280,11 @@ export function QrPosterView({
               </p>
             )}
           </div>
+          </div>
         </section>
 
         {/* Shop Settings & Rate Editor */}
-        <section className="no-print lg:col-span-6 bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+        <section className="no-print lg:col-span-6 bg-white border border-neutral-200 rounded-xl p-6 space-y-5">
           <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
             <div className="space-y-1">
               <h2 className="text-lg font-semibold text-slate-900">Shop details &amp; pricing</h2>
@@ -296,21 +298,21 @@ export function QrPosterView({
                 disabled={!isAdmin}
                 checked={form.isOpen}
                 onChange={(e) => setForm((prev) => ({ ...prev, isOpen: e.target.checked }))}
-                className="rounded border-slate-300 text-blue-700 focus:ring-blue-700"
+                className="rounded border-neutral-300 accent-[#111111]"
               />
               Open for orders
             </label>
           </div>
 
           {!isAdmin && (
-            <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <p className="text-xs text-slate-600 leading-relaxed">
+            <div className="bg-[#fefce8] border border-[#facc15]/60 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <p className="text-xs text-[#111111] leading-relaxed">
                 Sign in with the shop owner account ({OWNER_EMAIL}) to edit rates and shop details.
               </p>
               <button
                 type="button"
                 onClick={onRequireSignIn}
-                className="px-3.5 py-2 text-xs font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-3.5 py-2 text-xs font-semibold text-[#111111] bg-[#facc15] rounded-lg hover:bg-[#eab308] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Owner Sign In
               </button>
@@ -326,7 +328,7 @@ export function QrPosterView({
                 value={form.name}
                 maxLength={FIELD_LIMITS.shopNameMax}
                 onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50 focus:outline-none focus:border-blue-700"
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50 focus:outline-none focus:border-[#111111] focus:ring-2 focus:ring-[#facc15]/60"
               />
             </div>
             <div className="space-y-1 sm:col-span-2">
@@ -337,7 +339,7 @@ export function QrPosterView({
                 value={form.tagline}
                 maxLength={FIELD_LIMITS.taglineMax}
                 onChange={(e) => setForm((prev) => ({ ...prev, tagline: e.target.value }))}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50 focus:outline-none focus:border-blue-700"
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50 focus:outline-none focus:border-[#111111] focus:ring-2 focus:ring-[#facc15]/60"
               />
             </div>
             <div className="space-y-1">
@@ -348,7 +350,7 @@ export function QrPosterView({
                 value={form.address}
                 maxLength={FIELD_LIMITS.addressMax}
                 onChange={(e) => setForm((prev) => ({ ...prev, address: e.target.value }))}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50 focus:outline-none focus:border-blue-700"
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50 focus:outline-none focus:border-[#111111] focus:ring-2 focus:ring-[#facc15]/60"
               />
             </div>
             <div className="space-y-1">
@@ -359,7 +361,7 @@ export function QrPosterView({
                 value={form.hours}
                 maxLength={FIELD_LIMITS.hoursMax}
                 onChange={(e) => setForm((prev) => ({ ...prev, hours: e.target.value }))}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50 focus:outline-none focus:border-blue-700"
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50 focus:outline-none focus:border-[#111111] focus:ring-2 focus:ring-[#facc15]/60"
               />
             </div>
             <div className="space-y-1">
@@ -385,7 +387,7 @@ export function QrPosterView({
                 maxLength={FIELD_LIMITS.upiIdMax}
                 placeholder="yourshop@upi"
                 onChange={(e) => setForm((prev) => ({ ...prev, upiId: e.target.value }))}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50 focus:outline-none focus:border-blue-700"
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50 focus:outline-none focus:border-[#111111] focus:ring-2 focus:ring-[#facc15]/60"
               />
             </div>
             <div className="space-y-1">
@@ -397,7 +399,7 @@ export function QrPosterView({
                 maxLength={FIELD_LIMITS.phoneMax}
                 placeholder="9962269992"
                 onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value }))}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-lg disabled:bg-slate-50 focus:outline-none focus:border-blue-700"
+                className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-lg disabled:bg-slate-50 focus:outline-none focus:border-[#111111] focus:ring-2 focus:ring-[#facc15]/60"
               />
             </div>
             <div className="space-y-1">
@@ -409,7 +411,7 @@ export function QrPosterView({
                 maxLength={FIELD_LIMITS.websiteMax}
                 placeholder="https://huda-medicals-sevenwells.github.io/"
                 onChange={(e) => setForm((prev) => ({ ...prev, website: e.target.value }))}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50 focus:outline-none focus:border-blue-700"
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50 focus:outline-none focus:border-[#111111] focus:ring-2 focus:ring-[#facc15]/60"
               />
             </div>
           </div>
@@ -439,7 +441,7 @@ export function QrPosterView({
                         [toggle.key]: e.target.checked,
                       }))
                     }
-                    className="rounded border-slate-300 text-blue-700 focus:ring-blue-700"
+                    className="rounded border-neutral-300 accent-[#111111]"
                   />
                   <span>{toggle.label}</span>
                 </label>
@@ -475,7 +477,7 @@ export function QrPosterView({
                         [field.key]: Number(e.target.value) || 0,
                       }))
                     }
-                    className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-lg disabled:bg-slate-50 focus:outline-none focus:border-blue-700"
+                    className="w-full px-3 py-2 text-sm font-mono tabular-nums border border-slate-200 rounded-lg disabled:bg-slate-50 focus:outline-none focus:border-[#111111] focus:ring-2 focus:ring-[#facc15]/60"
                   />
                 </div>
               ))}
@@ -501,7 +503,7 @@ export function QrPosterView({
               type="button"
               disabled={saving}
               onClick={() => void handleSave()}
-              className="w-full py-2.5 px-4 text-sm font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-50 transition-colors cursor-pointer"
+              className="w-full py-2.5 px-4 text-sm font-semibold text-[#111111] bg-[#facc15] rounded-lg hover:bg-[#eab308] disabled:opacity-50 transition-colors cursor-pointer"
             >
               {saving ? 'Saving changes…' : shopExists ? 'Save Shop Settings' : 'Initialize Shop Settings'}
             </button>

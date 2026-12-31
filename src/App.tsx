@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import {
   collection,
   deleteDoc,
@@ -14,7 +14,14 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { auth, db, googleProvider, handleFirestoreError, OperationType } from './firebase';
+import {
+  auth,
+  clearDriveAccessToken,
+  db,
+  handleFirestoreError,
+  OperationType,
+  signInWithGoogleDrive,
+} from './firebase';
 import {
   DEFAULT_SHOP_CONFIG,
   DEFAULT_SHOP_ID,
@@ -198,8 +205,8 @@ function PrintDeskApp() {
 
   const handleSignIn = async () => {
     try {
-      await signInWithPopup(auth, googleProvider);
-      notify('Signed in successfully.');
+      await signInWithGoogleDrive();
+      notify('Signed in with Google Drive ready.');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Sign-in cancelled.';
       if (!msg.includes('popup-closed-by-user')) {
@@ -209,6 +216,7 @@ function PrintDeskApp() {
   };
 
   const handleSignOut = async () => {
+    clearDriveAccessToken();
     await signOut(auth);
     setView('order');
     notify('Signed out.');
@@ -245,6 +253,16 @@ function PrintDeskApp() {
     const jobRef = doc(db, 'shops', DEFAULT_SHOP_ID, 'jobs', job.jobId);
     try {
       await deleteDoc(jobRef);
+      if (job.fileId && auth.currentUser) {
+        void auth.currentUser.getIdToken().then((token) =>
+          fetch(`/api/files/${encodeURIComponent(job.fileId)}`, {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+        ).catch(() => {
+          // Non-blocking cleanup
+        });
+      }
       if (previewJob?.jobId === job.jobId) setPreviewJob(null);
       notify(`Deleted ${job.tokenNumber}.`);
     } catch (err) {
@@ -269,21 +287,21 @@ function PrintDeskApp() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#f6f7f9] text-slate-900">
+    <div className="min-h-screen flex flex-col bg-[#f7f6f2] text-[#111111]">
       {/* Strict 3-Zone Top Bar Contract */}
-      <header className="no-print sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
+      <header className="no-print sticky top-0 z-40 bg-[#111111] text-white border-b-2 border-[#facc15]">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
           {/* Zone 1: Single text element wordmark */}
           <button
             type="button"
             onClick={() => handleNavClick('order')}
-            className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
+            className="font-display text-lg font-bold tracking-tight text-[#facc15] whitespace-nowrap shrink-0 cursor-pointer"
           >
             Huda Medicals
           </button>
 
           {/* Zone 2: 4 clean single-line text nav links */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600" aria-label="Primary">
+          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-neutral-300" aria-label="Primary">
             {navItems.map((item) => {
               const active = view === item.id;
               return (
@@ -293,8 +311,8 @@ function PrintDeskApp() {
                   onClick={() => handleNavClick(item.id)}
                   className={`py-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer border-b-2 ${
                     active
-                      ? 'text-slate-900 border-blue-700'
-                      : 'border-transparent hover:text-slate-900'
+                      ? 'text-[#facc15] border-[#facc15]'
+                      : 'border-transparent hover:text-white'
                   }`}
                 >
                   {item.label}
@@ -309,7 +327,7 @@ function PrintDeskApp() {
               <button
                 type="button"
                 onClick={() => void handleSignOut()}
-                className="px-4 py-2 text-xs font-medium text-slate-800 bg-slate-100 rounded-lg hover:bg-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold text-white bg-neutral-800 border border-neutral-700 rounded-lg hover:bg-neutral-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Sign Out
               </button>
@@ -317,7 +335,7 @@ function PrintDeskApp() {
               <button
                 type="button"
                 onClick={() => void handleSignIn()}
-                className="px-4 py-2 text-xs font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold text-[#111111] bg-[#facc15] rounded-lg hover:bg-[#eab308] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Sign In
               </button>
@@ -334,8 +352,8 @@ function PrintDeskApp() {
                 key={item.id}
                 type="button"
                 onClick={() => handleNavClick(item.id)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 cursor-pointer ${
-                  active ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap shrink-0 cursor-pointer ${
+                  active ? 'bg-[#facc15] text-[#111111]' : 'text-neutral-300 hover:bg-neutral-800 hover:text-white'
                 }`}
               >
                 {item.label}
@@ -409,17 +427,17 @@ function PrintDeskApp() {
       </main>
 
       {/* Quiet Footer */}
-      <footer className="no-print border-t border-slate-200 bg-white">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-slate-500">
+      <footer className="no-print border-t border-neutral-800 bg-[#111111] text-neutral-300">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
           <span>{shop.name} · {shop.address}</span>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span>{shop.hours}</span>
+            <span className="text-neutral-400">{shop.hours}</span>
             {shop.phone && (
               <>
-                <span aria-hidden="true">·</span>
+                <span aria-hidden="true" className="text-neutral-600">·</span>
                 <a
                   href={`tel:${shop.phone.replace(/[^0-9+]/g, '')}`}
-                  className="text-slate-700 hover:text-blue-700 font-medium tabular-nums"
+                  className="text-white hover:text-[#facc15] font-medium tabular-nums"
                 >
                   {shop.phone}
                 </a>
@@ -427,12 +445,12 @@ function PrintDeskApp() {
             )}
             {shop.website && (
               <>
-                <span aria-hidden="true">·</span>
+                <span aria-hidden="true" className="text-neutral-600">·</span>
                 <a
                   href={shop.website.startsWith('http') ? shop.website : `https://${shop.website}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-blue-700 hover:underline font-medium"
+                  className="text-[#facc15] hover:underline font-medium"
                 >
                   Visit Website
                 </a>
@@ -474,7 +492,7 @@ function PrintDeskApp() {
       {toast && (
         <div
           role="status"
-          className="no-print fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-lg shadow-lg"
+          className="no-print fixed bottom-5 right-5 z-50 bg-[#111111] text-[#facc15] border border-[#facc15]/40 text-xs font-semibold px-4 py-2.5 rounded-lg shadow-lg"
         >
           {toast}
         </div>
